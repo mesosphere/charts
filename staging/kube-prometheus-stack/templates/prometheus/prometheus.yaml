@@ -78,10 +78,13 @@ spec:
 {{- if .Values.prometheus.prometheusSpec.enableRemoteWriteReceiver }}
   enableRemoteWriteReceiver: {{ .Values.prometheus.prometheusSpec.enableRemoteWriteReceiver }}
 {{- end }}
+{{- if kindIs "bool" .Values.prometheus.prometheusSpec.extraScrapeMetrics }}
+  extraScrapeMetrics: {{ .Values.prometheus.prometheusSpec.extraScrapeMetrics }}
+{{- end }}
 {{- if .Values.prometheus.prometheusSpec.externalUrl }}
   externalUrl: "{{ tpl .Values.prometheus.prometheusSpec.externalUrl . }}"
 {{- else if and .Values.prometheus.ingress.enabled .Values.prometheus.ingress.hosts }}
-  externalUrl: "http://{{ tpl (index .Values.prometheus.ingress.hosts 0) . }}{{ .Values.prometheus.prometheusSpec.routePrefix }}"
+  externalUrl: "{{ if .Values.prometheus.ingress.tls }}https{{ else }}http{{ end }}://{{ tpl (index .Values.prometheus.ingress.hosts 0) . }}{{ .Values.prometheus.prometheusSpec.routePrefix }}"
 {{- else if and .Values.prometheus.route.main.enabled .Values.prometheus.route.main.hostnames }}
   externalUrl: "http://{{ tpl (index .Values.prometheus.route.main.hostnames 0) . }}{{ .Values.prometheus.prometheusSpec.routePrefix }}"
 {{- else }}
@@ -121,7 +124,11 @@ spec:
   otlp:
 {{ toYaml .Values.prometheus.prometheusSpec.otlp | indent 4 }}
 {{- end }}
-{{- with .Values.prometheus.prometheusSpec.scrapeClasses }}
+{{- $scrapeClasses := .Values.prometheus.prometheusSpec.scrapeClasses | default list }}
+{{- if .Values.prometheus.controlPlaneScrapeClass.enabled }}
+{{- $scrapeClasses = append $scrapeClasses (pick .Values.prometheus.controlPlaneScrapeClass "name" "authorization") }}
+{{- end }}
+{{- with $scrapeClasses }}
   scrapeClasses:
     {{- tpl (toYaml . | nindent 4) $ }}
 {{- end }}
@@ -163,11 +170,21 @@ spec:
 {{- if .Values.prometheus.prometheusSpec.retentionSize }}
   retentionSize: {{ .Values.prometheus.prometheusSpec.retentionSize | quote }}
 {{- end }}
+{{- if .Values.prometheus.prometheusSpec.retentionPercentage }}
+  retentionPercentage: {{ .Values.prometheus.prometheusSpec.retentionPercentage }}
+{{- end }}
 {{- end }}
 {{- if .Values.prometheus.prometheusSpec.tsdb }}
   tsdb:
     {{- if .Values.prometheus.prometheusSpec.tsdb.outOfOrderTimeWindow }}
     outOfOrderTimeWindow: {{ .Values.prometheus.prometheusSpec.tsdb.outOfOrderTimeWindow }}
+    {{- end }}
+    {{- with .Values.prometheus.prometheusSpec.tsdb.chunkEncoding }}
+    chunkEncoding:
+{{ toYaml . | indent 6 }}
+    {{- end }}
+    {{- if .Values.prometheus.prometheusSpec.tsdb.staleSeriesCompactionThreshold }}
+    staleSeriesCompactionThreshold: {{ .Values.prometheus.prometheusSpec.tsdb.staleSeriesCompactionThreshold }}
     {{- end }}
 {{- end }}
 {{- if eq .Values.prometheus.prometheusSpec.walCompression false }}
@@ -302,18 +319,8 @@ spec:
   scrapeConfigNamespaceSelector: {}
 {{- end }}
 {{- if .Values.prometheus.prometheusSpec.storageSpec }}
-{{- $namespace := include "kube-prometheus-stack.namespace" . }}
-{{- $name := print (include "kube-prometheus-stack.fullname" .) "-prometheus" }}
-{{- $prometheus := (lookup "monitoring.coreos.com/v1" "Prometheus" $namespace $name) }}
-{{- $spec := ($prometheus).spec }}
-{{- $storage := ($spec).storage }}
-{{- if $storage }}
-  # This Prometheus resource was already defined. Keeping the existing storage definition.
-  # If this is not the desired behavior, delete this resource before upgrading the helm release.
-  storage: {{ toYaml $storage | nindent 4 }}
-{{- else }}
-  storage: {{ toYaml .Values.prometheus.prometheusSpec.storageSpec | nindent 4 }}
-{{- end }}
+  storage:
+{{ tpl (toYaml .Values.prometheus.prometheusSpec.storageSpec | indent 4) . }}
 {{- end }}
 {{- with .Values.prometheus.prometheusSpec.persistentVolumeClaimRetentionPolicy }}
   persistentVolumeClaimRetentionPolicy:
@@ -578,6 +585,10 @@ spec:
 {{- end }}
 {{- if .Values.prometheus.prometheusSpec.ruleQueryOffset }}
   ruleQueryOffset: {{ .Values.prometheus.prometheusSpec.ruleQueryOffset | quote }}
+{{- end }}
+{{- with .Values.prometheus.prometheusSpec.rules }}
+  rules:
+{{ toYaml . | indent 4 }}
 {{- end }}
 {{- with .Values.prometheus.prometheusSpec.runtime }}
   runtime:

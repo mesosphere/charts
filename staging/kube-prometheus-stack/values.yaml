@@ -38,7 +38,9 @@ crds:
   ## This feature is in preview, off by default and may change in the future.
   upgradeJob:
     enabled: false
-    forceConflicts: false
+    ## Force apply the CRDs, taking ownership from the manager that installed them (e.g. helm).
+    ## Required for the job to actually upgrade CRDs whose schema/version changed.
+    forceConflicts: true
     image:
       busybox:
         registry: docker.io
@@ -70,7 +72,8 @@ crds:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector: {}
+    nodeSelector:
+      kubernetes.io/os: linux
 
     ## Assign custom affinity rules to the upgrade-crd job
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
@@ -676,7 +679,7 @@ alertmanager:
   # Be aware that this is an early beta of this feature,
   # kube-prometheus-stack does not guarantee this works and is subject to change.
   # Being BETA this can/will change in the future without notice, do not use unless you want to take that risk
-  # [[ref]](https://gateway-api.sigs.k8s.io/reference/spec/#gateway.networking.k8s.io%2fv1alpha2)
+  # [[ref]](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#gatewaynetworkingk8siov1alpha2)
   route:
     main:
       # -- Enables or disables the route
@@ -708,6 +711,12 @@ alertmanager:
 
       ## Filters define the filters that are applied to requests that match this rule.
       filters: []
+
+      ## Timeouts for the generated HTTPRoute backend rule.
+      ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      timeouts: {}
+      # request: 120s
+      # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
       sessionPersistence: {}
@@ -807,6 +816,12 @@ alertmanager:
         - path:
             type: PathPrefix
             value: /
+
+      ## Timeouts for the generated HTTPRoute backend rule.
+      ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      timeouts: {}
+      # request: 120s
+      # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
       sessionPersistence: {}
@@ -927,6 +942,11 @@ alertmanager:
     ##
     additionalLabels: {}
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -1016,7 +1036,7 @@ alertmanager:
     image:
       registry: quay.io
       repository: prometheus/alertmanager
-      tag: v0.33.1
+      tag: v0.35.0
       sha: ""
       pullPolicy: IfNotPresent
 
@@ -1091,6 +1111,14 @@ alertmanager:
     # alertmanagerConfiguration:
     #   name: global-alertmanager-Configuration
 
+    ## Defines how the operator handles AlertmanagerConfig resources that reference the
+    ## Alertmanager container's filesystem rather than a secret key, such as a Telegram receiver
+    ## using botTokenFile. Anyone able to create an AlertmanagerConfig could otherwise read files
+    ## out of the container. One of AllowAll, FromAlertmanagerConfigMatcherStrategy or DenyAll.
+    ## Leave empty to use the operator's own default.
+    ##
+    alertmanagerConfigFileSystemMode: ""
+
     ## Defines the strategy used by AlertmanagerConfig objects to match alerts. eg:
     ##
     alertmanagerConfigMatcherStrategy: {}
@@ -1155,7 +1183,8 @@ alertmanager:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector: {}
+    nodeSelector:
+      kubernetes.io/os: linux
 
     ## Define resources requests and limits for single Pods.
     ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -1235,7 +1264,7 @@ alertmanager:
     dnsPolicy: ""
 
     ## Enable hostNetwork for Alertmanager.
-    hostNetwork: false
+    hostNetwork: ~
 
     ## ListenLocal makes the Alertmanager server listen on loopback, so that it does not bind against the Pod IP.
     ## Note this is only for the Alertmanager UI, not the gossip communication.
@@ -1247,7 +1276,7 @@ alertmanager:
     containers: []
     # containers:
     # - name: oauth-proxy
-    #   image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3
+    #   image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
     #   args:
     #   - --upstream=http://127.0.0.1:9093
     #   - --http-address=0.0.0.0:8081
@@ -1291,6 +1320,11 @@ alertmanager:
     ## clusterGossipInterval determines interval between gossip attempts.
     ## Needs to be specified as GoDuration, a time duration that can be parsed by Go's time.ParseDuration() (e.g. 45ms, 30s, 1m, 1h20m15s)
     clusterGossipInterval: ""
+
+    ## clusterPeerName defines the name this instance advertises to other cluster peers, defaulting to the pod name.
+    ## Literal values and references to environment variables available in the container (e.g. "$(POD_NAME).$(NAMESPACE)") are both accepted.
+    ## Requires Alertmanager >= v0.30.0.
+    clusterPeerName: ""
 
     ## clusterPeerTimeout determines timeout for cluster peering.
     ## Needs to be specified as GoDuration, a time duration that can be parsed by Go's time.ParseDuration() (e.g. 45ms, 30s, 1m, 1h20m15s)
@@ -1390,7 +1424,8 @@ grafana:
 
   ## Deploy GrafanaDashboard CRDs that reference dashboards from ConfigMaps when grafana-operator is used
   ## These settings control how dashboards are integrated with the Grafana Operator
-  ## Note: End user still need to create is own kind: GrafanaDataSource for Prometheus
+  ## Note: With operator.datasourcesEnabled disabled, end users still need to create their own
+  ## kind: GrafanaDatasource for Prometheus
   ## eg:
   ## apiVersion: grafana.integreatly.org/v1beta1
   ## kind: GrafanaDatasource
@@ -1416,6 +1451,15 @@ grafana:
     ## Enable references to ConfigMaps containing dashboards in GrafanaDashboard CRs
     ## Set to true to allow dashboards to be loaded from ConfigMap references
     dashboardsConfigMapRefEnabled: false
+
+    ## Provision GrafanaDatasource CRs instead of a file-based datasource ConfigMap
+    ## Covers the default Prometheus datasource, the per-replica Prometheus datasources, the
+    ## Alertmanager datasource and every entry of grafana.additionalDataSources
+    ## An entry of grafana.additionalDataSources may carry `valuesFrom` and `plugins`, both are
+    ## moved from the datasource to the CR spec
+    ## grafana.additionalDataSourcesString, grafana.deleteDatasources and grafana.prune have no CR
+    ## equivalent and keep using the ConfigMap
+    datasourcesEnabled: false
 
     ## Annotations for GrafanaDashboard Cr
     ##
@@ -1545,6 +1589,13 @@ grafana:
       ## Annotations for Grafana dashboard configmaps
       ##
       annotations: {}
+
+      ## Annotation the sidecar reads to decide in which Grafana folder a dashboard
+      ## is stored. Requires `provider.foldersFromFilesStructure` to be enabled.
+      ## ref: https://github.com/grafana/helm-charts/tree/main/charts/grafana#sidecar-for-dashboards
+      ##
+      # folderAnnotation: grafana_folder
+
       multicluster:
         global:
           enabled: false
@@ -1552,6 +1603,12 @@ grafana:
           enabled: false
       provider:
         allowUiUpdates: false
+
+        ## Let Grafana replicate the dashboard folder structure created by the sidecar,
+        ## so dashboards are grouped into folders instead of the default one.
+        ## Required when using `folderAnnotation` above.
+        ##
+        # foldersFromFilesStructure: true
     datasources:
       enabled: true
       defaultDatasourceEnabled: true
@@ -1692,14 +1749,38 @@ kubernetesServiceMonitors:
 ##
 kubeApiServer:
   enabled: true
+  ## TLS configuration of the ServiceMonitor endpoint. Rendered as-is, so any field of the
+  ## Prometheus Operator SafeTLSConfig type can be set here.
+  ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
+  ##
   tlsConfig:
     serverName: kubernetes
     insecureSkipVerify: false
+    ca:
+      configMap:
+        name: kube-root-ca.crt
+        key: ca.crt
   serviceMonitor:
     enabled: true
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
     ##
     interval: ""
+
+    ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
+    ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
+    ## authentication.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
+    ##
+    authorization:
+      type: Bearer
+      credentials:
+        name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
+        key: token
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -1809,6 +1890,11 @@ kubelet:
     ## For more details see: https://github.com/prometheus-community/helm-charts/pull/5063#issuecomment-2545374849
     trackTimestampsStaleness: true
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -1838,11 +1924,30 @@ kubelet:
     ##
     https: true
 
-    ## Skip TLS certificate validation when scraping.
-    ## This is enabled by default because kubelet serving certificate deployed by kubeadm is by default self-signed
-    ## ref: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/#kubelet-serving-certs
+    ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
+    ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
+    ## authentication.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
-    insecureSkipVerify: true
+    authorization:
+      type: Bearer
+      credentials:
+        name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
+        key: token
+
+    ## TLS configuration of the ServiceMonitor endpoint. Only applies when scraping over https.
+    ## Rendered as-is, so any field of the Prometheus Operator SafeTLSConfig type can be set here.
+    ## insecureSkipVerify is enabled by default because the kubelet serving certificate deployed by
+    ## kubeadm is self-signed.
+    ## ref: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/#kubelet-serving-certs
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
+    ##
+    tlsConfig:
+      insecureSkipVerify: true
+      ca:
+        configMap:
+          name: kube-root-ca.crt
+          key: ca.crt
 
     ## Enable scraping /metrics/probes from kubelet's service
     ##
@@ -1878,10 +1983,12 @@ kubelet:
       - sourceLabels: [__name__]
         action: drop
         regex: 'container_fs_(io_current|io_time_seconds_total|io_time_weighted_seconds_total|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)'
-      # Drop less useful / always zero container memory metrics.
+      # Drop less useful container memory metrics. container_memory_swap is kept because the
+      # k8s.rules.container_memory_swap recording rule and the "Memory Usage (Swap)" columns
+      # of the Compute Resources dashboards are built on it.
       - sourceLabels: [__name__]
         action: drop
-        regex: 'container_memory_(mapped_file|swap)'
+        regex: 'container_memory_mapped_file'
       # Drop less useful container process metrics.
       - sourceLabels: [__name__]
         action: drop
@@ -2055,6 +2162,11 @@ kubeControllerManager:
     ##
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -2094,11 +2206,27 @@ kubeControllerManager:
     ##
     https: null
 
-    # Skip TLS certificate validation when scraping
-    insecureSkipVerify: null
+    ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
+    ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
+    ## authentication.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
+    ##
+    authorization:
+      type: Bearer
+      credentials:
+        name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
+        key: token
 
-    # Name of the server to use when validating TLS certificate
-    serverName: null
+    ## TLS configuration of the ServiceMonitor endpoint. Only applies when scraping over https.
+    ## Rendered as-is, so any field of the Prometheus Operator SafeTLSConfig type can be set here.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
+    ##
+    tlsConfig:
+      insecureSkipVerify: true
+      ca:
+        configMap:
+          name: kube-root-ca.crt
+          key: ca.crt
 
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
@@ -2148,6 +2276,11 @@ coreDns:
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
     ##
     interval: ""
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -2210,10 +2343,16 @@ coreDns:
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
     targetLabels: []
 
-    ## File containing bearer token to be used when scraping targets
-    ## Empty value do not send any bearer token.
+    ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
+    ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
+    ## authentication.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
-    bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    authorization:
+      type: Bearer
+      credentials:
+        name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
+        key: token
 
 ## Component scraping kubeDns. Use either this or coreDns
 ##
@@ -2236,6 +2375,11 @@ kubeDns:
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
     ##
     interval: ""
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -2313,10 +2457,16 @@ kubeDns:
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
     targetLabels: []
 
-    ## File containing bearer token to be used when scraping targets
-    ## Empty value do not send any bearer token.
+    ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
+    ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
+    ## authentication.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
-    bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    authorization:
+      type: Bearer
+      credentials:
+        name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
+        key: token
 
 ## Component scraping etcd
 ##
@@ -2343,22 +2493,36 @@ kubeEtcd:
     # selector:
     #   component: etcd
 
-  ## Configure secure access to the etcd cluster by loading a secret into prometheus and
-  ## specifying security configuration below. For example, with a secret named etcd-client-cert
+  ## Configure secure access to the etcd cluster by referencing a secret holding the client
+  ## certificate. For example, with a secret named etcd-client-cert
   ##
   ## serviceMonitor:
   ##   scheme: https
-  ##   insecureSkipVerify: false
-  ##   serverName: localhost
-  ##   caFile: /etc/prometheus/secrets/etcd-client-cert/etcd-ca
-  ##   certFile: /etc/prometheus/secrets/etcd-client-cert/etcd-client
-  ##   keyFile: /etc/prometheus/secrets/etcd-client-cert/etcd-client-key
+  ##   tlsConfig:
+  ##     insecureSkipVerify: false
+  ##     serverName: localhost
+  ##     ca:
+  ##       secret:
+  ##         name: etcd-client-cert
+  ##         key: etcd-ca
+  ##     cert:
+  ##       secret:
+  ##         name: etcd-client-cert
+  ##         key: etcd-client
+  ##     keySecret:
+  ##       name: etcd-client-cert
+  ##       key: etcd-client-key
   ##
   serviceMonitor:
     enabled: true
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
     ##
     interval: ""
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -2384,11 +2548,14 @@ kubeEtcd:
     ##
     proxyUrl: ""
     scheme: http
-    insecureSkipVerify: false
-    serverName: ""
-    caFile: ""
-    certFile: ""
-    keyFile: ""
+
+    ## TLS configuration of the ServiceMonitor endpoint. Only applies when scheme is https.
+    ## Rendered as-is, so any field of the Prometheus Operator SafeTLSConfig type can be set here.
+    ## etcd requires client certificates, see the commented example above.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
+    ##
+    tlsConfig:
+      insecureSkipVerify: false
 
     ## port: Name of the port the metrics will be scraped from
     ##
@@ -2427,10 +2594,16 @@ kubeEtcd:
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
     targetLabels: []
 
-    ## File containing bearer token to be used when scraping targets
-    ## Empty value do not send any bearer token.
+    ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
+    ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
+    ## authentication.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
-    bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    authorization:
+      type: Bearer
+      credentials:
+        name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
+        key: token
 
 ## Component scraping kube scheduler
 ##
@@ -2470,6 +2643,11 @@ kubeScheduler:
     ##
     interval: ""
 
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
+
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
     sampleLimit: 0
@@ -2508,11 +2686,27 @@ kubeScheduler:
     #  matchLabels:
     #    component: kube-scheduler
 
-    ## Skip TLS certificate validation when scraping
-    insecureSkipVerify: null
+    ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
+    ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
+    ## authentication.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
+    ##
+    authorization:
+      type: Bearer
+      credentials:
+        name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
+        key: token
 
-    ## Name of the server to use when validating TLS certificate
-    serverName: null
+    ## TLS configuration of the ServiceMonitor endpoint. Only applies when scraping over https.
+    ## Rendered as-is, so any field of the Prometheus Operator SafeTLSConfig type can be set here.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
+    ##
+    tlsConfig:
+      insecureSkipVerify: true
+      ca:
+        configMap:
+          name: kube-root-ca.crt
+          key: ca.crt
 
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
@@ -2541,6 +2735,35 @@ kubeScheduler:
     ## defines the labels which are transferred from the associated Kubernetes Service object onto the ingested metrics.
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
     targetLabels: []
+
+    resource:
+    ## Enable scraping /metrics/resource from kube-scheduler
+    ## https://kubernetes.io/docs/concepts/cluster-administration/system-metrics/#kube-scheduler-metrics
+      enabled: false
+
+      ## Scrape interval. If not set, the Prometheus default scrape interval is used.
+      ##
+      interval: ""
+
+      ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
+      ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
+      ##
+      metricRelabelings: []
+      # - action: keep
+      #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
+      #   sourceLabels: [__name__]
+
+      ## RelabelConfigs to apply to samples before scraping
+      ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
+      ##
+      relabelings: []
+      # - sourceLabels: [__meta_kubernetes_pod_node_name]
+      #   separator: ;
+      #   regex: ^(.*)$
+      #   targetLabel: nodename
+      #   replacement: $1
+      #   action: replace
+
 
 ## Component scraping kube proxy
 ##
@@ -2574,6 +2797,11 @@ kubeProxy:
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
     ##
     interval: ""
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -2613,6 +2841,16 @@ kubeProxy:
     ##
     https: false
 
+    ## TLS configuration of the ServiceMonitor endpoint. Only applies when scraping over https.
+    ## Rendered as-is, so any field of the Prometheus Operator SafeTLSConfig type can be set here.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeTLSConfig
+    ##
+    tlsConfig:
+      ca:
+        configMap:
+          name: kube-root-ca.crt
+          key: ca.crt
+
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
@@ -2638,10 +2876,16 @@ kubeProxy:
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#servicemonitor
     targetLabels: []
 
-    ## File containing bearer token to be used when scraping targets
-    ## Empty value do not send any bearer token.
+    ## Bearer credentials used to scrape this component. Rendered as-is, so any field of the
+    ## Prometheus Operator SafeAuthorization type can be set here. Set to null to scrape without
+    ## authentication.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.SafeAuthorization
     ##
-    bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    authorization:
+      type: Bearer
+      credentials:
+        name: '{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}'
+        key: token
 
 ## Component scraping kube state metrics
 ##
@@ -2694,6 +2938,11 @@ nodeExporter:
 ## Configuration for prometheus-node-exporter subchart
 ##
 prometheus-node-exporter:
+  ## Enable scraping via kubernetes-service-endpoints
+  ## Disabled by default as service monitor is enabled below
+  ##
+  prometheusScrape: false
+
   namespaceOverride: ""
   podLabels:
     ## Add the 'node-exporter' label to be used by serviceMonitor and podMonitor to match standard common usage in rules and grafana dashboards
@@ -2717,6 +2966,9 @@ prometheus-node-exporter:
 
   prometheus:
     monitor:
+      ## Enable scraping via service monitor
+      ## Disable to prevent duplication if you have enabled prometheusScrape above
+      #
       enabled: true
 
       jobLabel: jobLabel
@@ -2855,7 +3107,11 @@ prometheusOperator:
 
     namespaceSelector: {}
     objectSelector: {}
-    matchConditions: {}
+    # Match conditions for admission webhooks.
+    # Must be a list, for example:
+    # - name: exclude-leases
+    #   expression: '!(request.resource.group == "coordination.k8s.io" && request.resource.resource == "leases")'
+    matchConditions: []
 
     mutatingWebhookConfiguration:
       annotations: {}
@@ -3037,7 +3293,8 @@ prometheusOperator:
       ## Define which Nodes the Pods are scheduled on.
       ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
       ##
-      nodeSelector: {}
+      nodeSelector:
+        kubernetes.io/os: linux
 
       ## Tolerations for use with node taints
       ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
@@ -3098,9 +3355,18 @@ prometheusOperator:
       image:
         registry: ghcr.io
         repository: jkroepke/kube-webhook-certgen
-        tag: 1.8.4
+        tag: 1.11.1
         sha: ""
         pullPolicy: IfNotPresent
+      ## Type of the secret created by the certgen job. Requires kube-webhook-certgen 1.11.0 or newer.
+      ## kubernetes.io/tls stores the certificates as ca.crt, tls.crt and tls.key. An existing Opaque secret is
+      ## deleted and recreated as kubernetes.io/tls with the same certificates, keeping the legacy ca, cert and key entries.
+      ## Set to "" to keep the previous Opaque secret with ca, cert and key, e.g. when using an older certgen image.
+      ## Without cert-manager and the certgen job, the chart reads ca, cert and key from the <fullname>-admission secret.
+      ## A secret created by this job as kubernetes.io/tls only contains ca.crt, tls.crt and tls.key, so replace it
+      ## before disabling the job or the admission webhooks while prometheusOperator.tls.enabled is true.
+      ##
+      secretType: kubernetes.io/tls
       resources: {}
       ## Provide a priority class name to the webhook patching job
       ##
@@ -3110,7 +3376,8 @@ prometheusOperator:
       #   argocd.argoproj.io/hook: PreSync
       #   argocd.argoproj.io/hook-delete-policy: HookSucceeded
       podAnnotations: {}
-      nodeSelector: {}
+      nodeSelector:
+        kubernetes.io/os: linux
       affinity: {}
       tolerations: []
 
@@ -3169,6 +3436,13 @@ prometheusOperator:
       # issuerRef:
       #   name: "issuer"
       #   kind: "ClusterIssuer"
+
+      # -- Set the private key algorithm and size for the Certificate. See
+      # https://cert-manager.io/docs/reference/api-docs/#cert-manager.io/v1.CertificatePrivateKey
+      # Defaults to RSA 2048
+      # privateKey:
+      #   algorithm: ECDSA
+      #   size: 384
 
   ## Namespaces to scope the interaction of the Prometheus Operator and the apiserver (allow list).
   ## This is mutually exclusive with denyNamespaces. Setting this to an empty object will disable the configuration
@@ -3304,7 +3578,7 @@ prometheusOperator:
 
   kubeletService:
     ## If true, the operator will create and maintain a service for scraping kubelets
-    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/helm/prometheus-operator/README.md
+    ## ref: https://prometheus-operator.dev/docs/platform/operator/ (`-kubelet-service`)
     ##
     enabled: true
     namespace: kube-system
@@ -3335,6 +3609,11 @@ prometheusOperator:
     ## Scrape interval. If not set, the Prometheus default scrape interval is used.
     ##
     interval: ""
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -3400,7 +3679,8 @@ prometheusOperator:
   ## Define which Nodes the Pods are scheduled on.
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
   ##
-  nodeSelector: {}
+  nodeSelector:
+    kubernetes.io/os: linux
 
   ## Tolerations for use with node taints
   ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
@@ -3540,7 +3820,7 @@ prometheusOperator:
   thanosImage:
     registry: quay.io
     repository: thanos/thanos
-    tag: v0.42.0
+    tag: v0.42.5
     sha: ""
 
   ## Set a Label Selector to filter watched prometheus and prometheusAgent
@@ -3555,11 +3835,13 @@ prometheusOperator:
   thanosRulerInstanceSelector: ""
 
   ## Set a Field Selector to filter watched secrets
+  ## `kubernetes.io/service-account-token` secrets are no longer excluded, so that changes to the
+  ## secret the control-plane ServiceMonitors authenticate with trigger a reconciliation.
   ##
-  secretFieldSelector: "type!=kubernetes.io/dockercfg,type!=kubernetes.io/service-account-token,type!=helm.sh/release.v1"
+  secretFieldSelector: "type!=kubernetes.io/dockercfg,type!=helm.sh/release.v1"
 
   ## Feature gates to enable/disable operator features, rendered as --feature-gates=<key>=<value>.
-  ## See https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/feature-gates.md
+  ## See https://prometheus-operator.dev/docs/platform/operator/ (`-feature-gates`)
   ## Example:
   ##   featureGates:
   ##     PrometheusAgentDaemonSet: true
@@ -3630,6 +3912,38 @@ prometheus:
     name: ""
     annotations: {}
     automountServiceAccountToken: true
+
+    ## Create a `kubernetes.io/service-account-token` Secret for the Prometheus service account.
+    ## The control-plane ServiceMonitors reference it by default, because ServiceMonitors can only
+    ## authenticate through a Secret and Kubernetes no longer creates one automatically.
+    ## The resulting token is long-lived and does not expire; disable this and set the
+    ## `authorization` values of the control-plane components if you manage the credential yourself,
+    ## or enable `prometheus.controlPlaneScrapeClass` below to use the pod's projected token instead.
+    ## Only rendered together with the service account, so it requires `prometheus.enabled` and
+    ## `create` above. Leaving a control-plane component on the default `authorization` while the
+    ## Secret is not rendered is a rendering error rather than a silently broken ServiceMonitor.
+    ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/#manually-create-an-api-token-for-a-serviceaccount
+    ##
+    createTokenSecret: true
+
+  ## Scrape class for the control-plane ServiceMonitors (kubelet, kubeApiServer, kubeControllerManager,
+  ## kubeScheduler, kubeEtcd, kubeProxy, coreDns and kubeDns), as an alternative to the Secret above.
+  ## When enabled, the class is appended to `prometheusSpec.scrapeClasses` and each control-plane
+  ## ServiceMonitor selects it in place of its `serviceMonitor.authorization`. A ServiceMonitor whose `serviceMonitor.scrapeClass` names a
+  ## different class keeps its own `authorization`.
+  ## The default authorization reads the Prometheus pod's projected service account token, which the
+  ## kubelet rotates, so no long-lived token is needed; set `serviceAccount.createTokenSecret` to false
+  ## once every control-plane component uses this class.
+  ## Only applies to this chart's Prometheus (`prometheus.enabled`). Other scrapers that read these
+  ## ServiceMonitors, such as Grafana Alloy, do not support scrape classes and still need the Secret.
+  ## ref: https://prometheus-operator.dev/docs/developer/scrapeclass/
+  ##
+  controlPlaneScrapeClass:
+    enabled: false
+    name: kube-prometheus-stack-control-plane
+    authorization:
+      type: Bearer
+      credentialsFile: /var/run/secrets/kubernetes.io/serviceaccount/token
 
   # Service for thanos service discovery on sidecar
   # Enable this can make Thanos Query can use
@@ -3976,7 +4290,7 @@ prometheus:
   # Be aware that this is an early beta of this feature,
   # kube-prometheus-stack does not guarantee this works and is subject to change.
   # Being BETA this can/will change in the future without notice, do not use unless you want to take that risk
-  # [[ref]](https://gateway-api.sigs.k8s.io/reference/spec/#gateway.networking.k8s.io%2fv1alpha2)
+  # [[ref]](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#gatewaynetworkingk8siov1alpha2)
   route:
     main:
       # -- Enables or disables the route
@@ -4008,6 +4322,12 @@ prometheus:
 
       ## Filters define the filters that are applied to requests that match this rule.
       filters: []
+
+      ## Timeouts for the generated HTTPRoute backend rule.
+      ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      timeouts: {}
+      # request: 120s
+      # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
       sessionPersistence: {}
@@ -4103,6 +4423,12 @@ prometheus:
             type: PathPrefix
             value: /
 
+      ## Timeouts for the generated HTTPRoute backend rule.
+      ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      timeouts: {}
+      # request: 120s
+      # backendRequest: 60s
+
       ## Session persistence configuration for the route rule.
       sessionPersistence: {}
       # sessionName: route
@@ -4126,6 +4452,11 @@ prometheus:
     ## Additional labels
     ##
     additionalLabels: {}
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -4313,7 +4644,7 @@ prometheus:
     image:
       registry: quay.io
       repository: prometheus/prometheus
-      tag: v3.13.1-distroless
+      tag: v3.16.0-distroless
       sha: ""
       pullPolicy: IfNotPresent
 
@@ -4364,6 +4695,12 @@ prometheus:
     ##
     enableRemoteWriteReceiver: false
 
+    ## Store additional time series for each scrape: scrape_timeout_seconds, scrape_sample_limit and
+    ## scrape_body_size_bytes. Useful for seeing how close targets are to their configured limits.
+    ## Uses the operator default when left unset (~). Requires Prometheus >= v2.32.0.
+    ##
+    extraScrapeMetrics: ~
+
     ## Name of the external label used to denote replica name
     ##
     replicaExternalLabelName: ""
@@ -4387,7 +4724,8 @@ prometheus:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector: {}
+    nodeSelector:
+      kubernetes.io/os: linux
 
     ## Secrets is a list of Secrets in the same namespace as the Prometheus object, which shall be mounted into the Prometheus Pods.
     ## The Secrets are mounted into /etc/prometheus/secrets/. Secrets changes after initial creation of a Prometheus object are not
@@ -4539,10 +4877,21 @@ prometheus:
     ## Unit format should be in the form of "50GiB"
     retentionSize: ""
 
+    ## Maximum percentage of the data volume's capacity used by the metrics, between 0 and 100.
+    ## Requires Prometheus >= v3.11.0, ignored by older versions.
+    retentionPercentage: ""
+
     ## Allow out-of-order/out-of-bounds samples ingested into Prometheus for a specified duration
     ## See https://prometheus.io/docs/prometheus/latest/configuration/configuration/#tsdb
     tsdb:
       outOfOrderTimeWindow: 0s
+
+      ## Per-chunk-type encoding overrides, requires Prometheus >= v3.13.0.
+      chunkEncoding: {}
+        # floats: Xor2
+
+      ## Ratio of stale series in memory, between 0 and 1, at which stale series are compacted into persistent blocks.
+      staleSeriesCompactionThreshold: ""
 
     ## Enable compression of the write-ahead log using Snappy.
     ##
@@ -4837,7 +5186,7 @@ prometheus:
     containers: []
     # containers:
     # - name: oauth-proxy
-    #   image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3
+    #   image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
     #   args:
     #   - --upstream=http://127.0.0.1:9090
     #   - --http-address=0.0.0.0:8081
@@ -5018,6 +5367,14 @@ prometheus:
     ## ref: https://github.com/prometheus-community/helm-charts/issues/5843
     ruleQueryOffset: ""
 
+    ## Configuration of the Prometheus rules' engine. Changing these triggers a restart of the pods.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#monitoring.coreos.com/v1.Rules
+    rules: {}
+      # alert:
+      #   forOutageTolerance: 1h
+      #   forGracePeriod: 10m
+      #   resendDelay: 1m
+
     ## RuntimeConfig configures the values for the Prometheus process behavior.
     runtime: {}
       # goGC: 75
@@ -5069,8 +5426,23 @@ prometheus:
   #      - nodes/proxy
   #    verbs: [ "get", "list", "watch" ]
 
-  additionalServiceMonitors: []
-  ## Name of the ServiceMonitor to create
+  ## Additional ServiceMonitors to deploy as a list or map.
+  ## Maps allow individual monitors and their fields to be merged across values files.
+  ## Set a map entry to null to remove it when overriding values.
+  ## The map key is used as the name unless an explicit name is set.
+  ## Nested lists such as endpoints are replaced when overridden.
+  ##
+  additionalServiceMonitors: null
+  ## Map example:
+  #   example-service:
+  #     selector:
+  #       matchLabels:
+  #         app: example-service
+  #     endpoints:
+  #       - port: metrics
+
+  ## List example and available fields:
+  ## Name of the ServiceMonitor to create (required for list entries)
   ##
   # - name: ""
 
@@ -5200,8 +5572,23 @@ prometheus:
     # attachMetadata:
     #   node: true
 
-  additionalPodMonitors: []
-  ## Name of the PodMonitor to create
+  ## Additional PodMonitors to deploy as a list or map.
+  ## Maps allow individual monitors and their fields to be merged across values files.
+  ## Set a map entry to null to remove it when overriding values.
+  ## The map key is used as the name unless an explicit name is set.
+  ## Nested lists such as podMetricsEndpoints are replaced when overridden.
+  ##
+  additionalPodMonitors: null
+  ## Map example:
+  #   example-pod:
+  #     selector:
+  #       matchLabels:
+  #         app: example-pod
+  #     podMetricsEndpoints:
+  #       - port: metrics
+
+  ## List example and available fields:
+  ## Name of the PodMonitor to create (required for list entries)
   ##
   # - name: ""
 
@@ -5332,7 +5719,7 @@ thanosRuler:
   # Be aware that this is an early beta of this feature,
   # kube-prometheus-stack does not guarantee this works and is subject to change.
   # Being BETA this can/will change in the future without notice, do not use unless you want to take that risk
-  # [[ref]](https://gateway-api.sigs.k8s.io/reference/spec/#gateway.networking.k8s.io%2fv1alpha2)
+  # [[ref]](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#gatewaynetworkingk8siov1alpha2)
   route:
     main:
       # -- Enables or disables the route
@@ -5364,6 +5751,12 @@ thanosRuler:
 
       ## Filters define the filters that are applied to requests that match this rule.
       filters: []
+
+      ## Timeouts for the generated HTTPRoute backend rule.
+      ## Requires Gateway API CRDs and a controller that support HTTPRoute timeouts.
+      timeouts: {}
+      # request: 120s
+      # backendRequest: 60s
 
       ## Session persistence configuration for the route rule.
       sessionPersistence: {}
@@ -5431,6 +5824,11 @@ thanosRuler:
     ## Additional labels
     ##
     additionalLabels: {}
+
+    ## ScrapeClass to use for this ServiceMonitor, as defined in prometheus.prometheusSpec.scrapeClasses.
+    ## If not set, the default scrape class (if any) is used.
+    ##
+    scrapeClass: ""
 
     ## SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
     ##
@@ -5507,7 +5905,7 @@ thanosRuler:
     image:
       registry: quay.io
       repository: thanos/thanos
-      tag: v0.42.0
+      tag: v0.42.5
       sha: ""
 
     ## Namespaces to be selected for PrometheusRules discovery.
@@ -5680,7 +6078,8 @@ thanosRuler:
     ## Define which Nodes the Pods are scheduled on.
     ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
     ##
-    nodeSelector: {}
+    nodeSelector:
+      kubernetes.io/os: linux
 
     ## Define resources requests and limits for single Pods.
     ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -5784,6 +6183,10 @@ thanosRuler:
     ## PortName to use for ThanosRuler.
     ##
     portName: "web"
+
+    ## Scheduler to use for Pod scheduling, defaulting to the Kubernetes default scheduler.
+    ##
+    schedulerName: ""
 
     ## Duration in seconds the pod needs to terminate gracefully.
     ## ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
@@ -5948,13 +6351,3 @@ extraManifests: null
   #   data:
   #     plaintext: Zm9vYmFy
   #     templated: '{{ print "foobar" | upper | b64enc }}'
-# Create mesosphere specific resources
-mesosphereResources:
-  create: false
-  rules:
-    velero: false
-  hooks:
-    kubectlImage: bitnamilegacy/kubectl:1.29.2
-    prometheus:
-      jobName: prom-get-cluster-id
-      configmapName: cluster-info-configmap

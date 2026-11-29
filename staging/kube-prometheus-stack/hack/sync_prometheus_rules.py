@@ -29,9 +29,9 @@ def change_style(style, representer):
 
 refs = {
     # renovate: git-refs=https://github.com/prometheus-operator/kube-prometheus branch=main
-    'ref.kube-prometheus': 'bc46ef277fdc990ec78366ce58f2881bfe02e677',
+    'ref.kube-prometheus': 'd88939bfbe7ffa368a62dcc1ff477b1c19fa9674',
     # renovate: git-refs=https://github.com/kubernetes-monitoring/kubernetes-mixin branch=master
-    'ref.kubernetes-mixin': '3a304c8daec0c9b592f92faaaaf97dceb812e343',
+    'ref.kubernetes-mixin': '909cdb0f39b735c8da772f41e02c1be4317418f4',
     'ref.etcd': '479c194f3f5754f039a74c396f3e70f6419edf8e',
 }
 
@@ -506,7 +506,7 @@ def add_custom_annotations(rules, group, indent=4):
     rule_group_annotations = get_rule_group_condition(condition_map.get(group['name'], ''), 'additionalRuleGroupAnnotations')
     annotations = "      annotations:"
     annotations_len = len(annotations) + 1
-    description_pattern = r'(?m)^([ \t]+)description: (.+)$'
+    description_pattern = r'(?ms)^([ \t]+)description: (.*?)(?=\n\1(?:runbook_url|summary):)'
     runbook_pattern = r'(?m)^([ \t]+)runbook_url: (.+)$'
     summary_pattern = r'(?m)^([ \t]+)summary: (.+)$'
 
