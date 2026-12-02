@@ -12230,6 +12230,24 @@ entries:
     urls:
     - https://mesosphere.github.io/charts/stable/gatekeeper-proxy-mutations-v0.0.1.tgz
     version: v0.0.1
+  gateway-api-crds:
+  - apiVersion: v2
+    appVersion: v1.6.3
+    created: "2026-12-02T01:05:01.528798304Z"
+    description: Kubernetes Gateway API standard channel CRDs, packaged for Kommander
+    digest: 35117322dead8c80f5e9c98a5ceda3afa3a9568b03f4151cb25994eee01a844e
+    home: https://github.com/mesosphere/kommander
+    keywords:
+    - gateway-api
+    - crds
+    maintainers:
+    - name: shreyanstyagi03
+    name: gateway-api-crds
+    sources:
+    - https://github.com/kubernetes-sigs/gateway-api
+    urls:
+    - https://mesosphere.github.io/charts/stable/gateway-api-crds-v1.6.3.tgz
+    version: v1.6.3
   gcpdisk-csi-driver:
   - apiVersion: v1
     appVersion: 0.7.0
@@ -43576,4 +43594,4 @@ entries:
     urls:
     - https://mesosphere.github.io/charts/stable/vsphere-csi-driver-1.0.0.tgz
     version: 1.0.0
-generated: "2026-11-11T17:30:36.687687258Z"
+generated: "2026-12-02T01:05:01.523081317Z"
