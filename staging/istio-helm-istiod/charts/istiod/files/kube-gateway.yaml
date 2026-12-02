@@ -86,13 +86,13 @@ spec:
       containers:
       - name: istio-proxy
       {{- if contains "/" (annotation .ObjectMeta `sidecar.istio.io/proxyImage` .Values.global.proxy.image) }}
-        image: "{{ annotation .ObjectMeta `sidecar.istio.io/proxyImage` .Values.global.proxy.image }}"
+        image: {{ annotation .ObjectMeta `sidecar.istio.io/proxyImage` .Values.global.proxy.image | quote }}
       {{- else }}
         image: "{{ .ProxyImage }}"
       {{- end }}
         {{- if .Values.global.proxy.resources }}
         resources:
-          {{- toYaml .Values.global.proxy.resources | nindent 10 }}
+          {{- toYaml (omitNil .Values.global.proxy.resources) | nindent 10 }}
         {{- end }}
         {{with .Values.global.imagePullPolicy }}imagePullPolicy: "{{.}}"{{end}}
         securityContext:
