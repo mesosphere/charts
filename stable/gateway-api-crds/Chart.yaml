@@ -1,0 +1,13 @@
+apiVersion: v2
+name: gateway-api-crds
+description: Kubernetes Gateway API standard channel CRDs, packaged for Kommander
+home: https://github.com/mesosphere/kommander
+sources:
+  - https://github.com/kubernetes-sigs/gateway-api
+keywords:
+  - gateway-api
+  - crds
+version: "v1.6.3"
+appVersion: "v1.6.3"
+maintainers:
+  - name: shreyanstyagi03
