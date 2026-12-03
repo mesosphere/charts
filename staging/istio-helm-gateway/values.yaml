@@ -1,3 +1,7 @@
+global:
+  # Images for gateway pods come from here. docker.io/istio is the supported registry.
+  hub: docker.io/istio
+
 # Gateway component configuration
 gateway:
   enabled: true
