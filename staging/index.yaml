@@ -3291,6 +3291,29 @@ entries:
     version: 1.3.3
   istio-helm-base:
   - apiVersion: v2
+    appVersion: 1.30.8
+    created: "2026-12-03T19:10:39.79962308Z"
+    dependencies:
+    - condition: base.enabled
+      name: base
+      repository: ""
+      version: 1.30.8
+    description: Helm chart for deploying Istio base resources and CRDs
+    digest: ff478a15a5a4447cf1cf113cd95a79d1000646a4b19fa18804b7afb4c74d3206
+    icon: https://istio.io/latest/favicons/android-192x192.png
+    keywords:
+    - istio
+    - istio-base
+    - crds
+    maintainers:
+    - name: rohitkumar0510
+    name: istio-helm-base
+    sources:
+    - https://github.com/istio/istio/tree/master/manifests/charts/base
+    urls:
+    - https://mesosphere.github.io/charts/staging/istio-helm-base-1.26.0.tgz
+    version: 1.26.0
+  - apiVersion: v2
     appVersion: 1.29.0
     created: "2026-08-21T14:43:31.757428366Z"
     dependencies:
@@ -3429,6 +3452,29 @@ entries:
     - https://mesosphere.github.io/charts/staging/istio-helm-base-1.23.6.tgz
     version: 1.23.6
   istio-helm-cni:
+  - apiVersion: v2
+    appVersion: 1.30.8
+    created: "2026-12-03T19:10:39.800269274Z"
+    dependencies:
+    - condition: cni.enabled
+      name: cni
+      repository: ""
+      version: 1.30.8
+    description: Helm chart for deploying Istio CNI plugin
+    digest: b52d6c8595765ec65de75e6b2b0d26a248d1e65a037820431e5754a39d2c516c
+    icon: https://istio.io/latest/favicons/android-192x192.png
+    keywords:
+    - istio
+    - istio-cni
+    - cni
+    maintainers:
+    - name: rohitkumar0510
+    name: istio-helm-cni
+    sources:
+    - https://github.com/istio/istio/tree/master/manifests/charts/istio-cni
+    urls:
+    - https://mesosphere.github.io/charts/staging/istio-helm-cni-1.26.0.tgz
+    version: 1.26.0
   - apiVersion: v2
     appVersion: 1.29.0
     created: "2026-08-21T14:43:31.758465412Z"
@@ -3569,6 +3615,29 @@ entries:
     version: 1.23.6
   istio-helm-gateway:
   - apiVersion: v2
+    appVersion: 1.30.8
+    created: "2026-12-03T19:10:39.800943449Z"
+    dependencies:
+    - condition: gateway.enabled
+      name: gateway
+      repository: ""
+      version: 1.30.8
+    description: Helm chart for deploying Istio ingress gateway
+    digest: dbc95e1bceb5b9f0427f15bd27cbc241442ef911b164d95d09b3f52f05123d99
+    icon: https://istio.io/latest/favicons/android-192x192.png
+    keywords:
+    - istio
+    - istio-gateway
+    - ingress
+    maintainers:
+    - name: rohitkumar0510
+    name: istio-helm-gateway
+    sources:
+    - https://github.com/istio/istio/tree/master/manifests/charts/gateway
+    urls:
+    - https://mesosphere.github.io/charts/staging/istio-helm-gateway-1.26.0.tgz
+    version: 1.26.0
+  - apiVersion: v2
     appVersion: 1.29.0
     created: "2026-08-21T14:43:31.760529844Z"
     dependencies:
@@ -3707,6 +3776,41 @@ entries:
     - https://mesosphere.github.io/charts/staging/istio-helm-gateway-1.23.6.tgz
     version: 1.23.6
   istio-helm-istiod:
+  - apiVersion: v2
+    appVersion: 1.30.8
+    created: "2026-12-03T19:10:39.803523316Z"
+    dependencies:
+    - condition: istiod.enabled
+      name: istiod
+      repository: ""
+      version: 1.30.8
+    - condition: grafana.enabled
+      name: grafana
+      repository: ""
+      version: 1.1.0
+    - condition: prometheus.enabled
+      name: prometheus-operator
+      repository: ""
+      version: 1.1.1
+    - condition: security.enabled
+      name: security
+      repository: ""
+      version: 0.0.2
+    description: Helm chart for deploying Istio control plane (istiod) with monitoring
+    digest: 58d57dcaa16ba83f14ac0feeee5b1e78ae32708a75fb9ee8016f1d6bdf21abb9
+    icon: https://istio.io/latest/favicons/android-192x192.png
+    keywords:
+    - istio
+    - istio-istiod
+    - control-plane
+    maintainers:
+    - name: rohitkumar0510
+    name: istio-helm-istiod
+    sources:
+    - https://github.com/istio/istio/tree/master/manifests/charts/istiod
+    urls:
+    - https://mesosphere.github.io/charts/staging/istio-helm-istiod-1.26.0.tgz
+    version: 1.26.0
   - apiVersion: v2
     appVersion: 1.29.0
     created: "2026-08-21T14:43:31.763553424Z"
@@ -3918,6 +4022,29 @@ entries:
     - https://mesosphere.github.io/charts/staging/istio-helm-istiod-1.23.6.tgz
     version: 1.23.6
   istio-helm-ztunnel:
+  - apiVersion: v2
+    appVersion: 1.30.8
+    created: "2026-12-03T19:10:39.804080397Z"
+    dependencies:
+    - condition: ztunnel.enabled
+      name: ztunnel
+      repository: ""
+      version: 1.30.8
+    description: Helm chart for deploying Istio ztunnel for ambient mesh mode
+    digest: 22a21d1823d8a30eb2d591e541703d58ef753bbbb82afb7c590accc226094f43
+    icon: https://istio.io/latest/favicons/android-192x192.png
+    keywords:
+    - istio
+    - ztunnel
+    - ambient
+    maintainers:
+    - name: rohitkumar0510
+    name: istio-helm-ztunnel
+    sources:
+    - https://github.com/istio/istio/tree/master/manifests/charts/ztunnel
+    urls:
+    - https://mesosphere.github.io/charts/staging/istio-helm-ztunnel-1.26.0.tgz
+    version: 1.26.0
   - apiVersion: v2
     appVersion: 1.29.0
     created: "2026-08-21T14:43:31.764447419Z"
@@ -16233,4 +16360,4 @@ entries:
     urls:
     - https://mesosphere.github.io/charts/staging/velero-2.1.1.tgz
     version: 2.1.1
-generated: "2026-12-03T02:08:04.890589549Z"
+generated: "2026-12-03T19:10:39.797391182Z"
