@@ -38,14 +38,26 @@ helm install istio-helm-gateway . --namespace istio-gateway --create-namespace
 
 ## Examples
 
+Values for this chart are set under the `gateway` key.
+
 ### Egress Gateway
 
 Deploying a Gateway to be used as an [Egress Gateway](https://istio.io/latest/docs/tasks/traffic-management/egress/egress-gateway/):
 
 ```yaml
-service:
-  # Egress gateways do not need an external LoadBalancer IP
-  type: ClusterIP
+gateway:
+  service:
+    # Egress gateways do not need an external LoadBalancer IP
+    type: ClusterIP
+```
+
+### Multi-network/VM Gateway
+
+Deploying a Gateway to be used as a Multi-network Gateway for network `network-1`:
+
+```yaml
+gateway:
+  networkGateway: network-1
 ```
 
 ## Version
