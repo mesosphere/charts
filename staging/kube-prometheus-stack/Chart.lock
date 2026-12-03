@@ -3,16 +3,16 @@ dependencies:
   repository: ""
   version: 0.0.0
 - name: kube-state-metrics
-  repository: https://prometheus-community.github.io/helm-charts
-  version: 7.8.1
+  repository: oci://ghcr.io/prometheus-community/charts
+  version: 9.0.0
 - name: prometheus-node-exporter
-  repository: https://prometheus-community.github.io/helm-charts
-  version: 4.56.0
+  repository: oci://ghcr.io/prometheus-community/charts
+  version: 5.1.0
 - name: grafana
-  repository: https://grafana-community.github.io/helm-charts
-  version: 12.7.2
+  repository: oci://ghcr.io/grafana-community/helm-charts
+  version: 14.4.1
 - name: prometheus-windows-exporter
-  repository: https://prometheus-community.github.io/helm-charts
-  version: 0.12.7
-digest: sha256:c1da2e163a6f6ec50ba40528a6e9e8be39ecd3f2df630a37ef7395e8993edea4
-generated: "2026-07-14T10:43:06.60316-07:00"
+  repository: oci://ghcr.io/prometheus-community/charts
+  version: 0.14.0
+digest: sha256:a2ac57ab8183c8ee2fb01b915fd3c853983ea597d4380458d5d99ec868b9ae1d
+generated: "2026-11-29T00:57:27.215609942Z"
