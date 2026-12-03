@@ -2,6 +2,7 @@
 
 global:
   # Used by base templates to locate istiod
+  hub: docker.io/istio
   istioNamespace: istio-system
 
 # Base component configuration
