@@ -10,4 +10,6 @@ global:
 # CNI component configuration
 cni:
   enabled: true
+  # Istio 1.30 requires Kubernetes 1.32+, where appArmorProfile is supported.
+  useAppArmorAnnotation: false
   priorityClassName: "dkp-critical-priority"
